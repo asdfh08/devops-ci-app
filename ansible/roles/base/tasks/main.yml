@@ -7,6 +7,18 @@
       - ansible_facts.architecture in ["x86_64", "aarch64"]
     fail_msg: "Требуется Ubuntu Server 24.04/26.04 amd64 или ARM64"
 
+# UTM can resume with the guest clock left at the time it was paused.
+# Restore UTC from the control node before APT validates repository dates.
+- name: Correct resumed VM clock when drift exceeds two minutes
+  ansible.builtin.command:
+    argv:
+      - date
+      - --utc
+      - "--set=@{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+  when: >-
+    ((lookup('ansible.builtin.pipe', 'date +%s') | int) -
+     (ansible_facts.date_time.epoch | int)) | abs > 120
+
 - name: Install base packages and remote module dependencies
   ansible.builtin.apt:
     name:
